@@ -7,7 +7,13 @@ import {
   TicketPriority,
 } from '../types/campus';
 
-export const CAMPUS_HERO_IMAGE = '/src/assets/images/campus_hero_quad_1796699559290.jpg';
+import campusHeroImg from '../assets/images/campus_hero_quad_1796699559290.jpg';
+import lostLaptopSleeveImg from '../assets/images/lost_laptop_sleeve_1796699560216.jpg';
+import lostScientificCalcImg from '../assets/images/lost_scientific_calc_1796699561353.jpg';
+import lostWaterBottleImg from '../assets/images/lost_water_bottle_1796699560844.jpg';
+import lostWirelessEarbudsImg from '../assets/images/lost_wireless_earbuds_1796699562131.jpg';
+
+export const CAMPUS_HERO_IMAGE = campusHeroImg;
 
 export const CATEGORY_ROUTING: Record<
   IssueCategory,
@@ -271,7 +277,7 @@ export const INITIAL_LOST_FOUND: LostFoundItem[] = [
     date: '2026-12-07',
     description:
       'Found on the oak reading table near window bay 4 around 1:30 PM. Contains a silver hostel room keytag attached to the zipper pull.',
-    imageUrl: '/src/assets/images/lost_laptop_sleeve_1796699560216.jpg',
+    imageUrl: lostLaptopSleeveImg,
     contactName: 'Devika Menon',
     contactPhone: '+91 98204 51238',
     contactEmail: 'devika.menon@campus.edu',
@@ -287,7 +293,7 @@ export const INITIAL_LOST_FOUND: LostFoundItem[] = [
     date: '2026-12-06',
     description:
       'Misplaced my white earbuds charging case along with a navy woven campus lanyard and room key after lunch break.',
-    imageUrl: '/src/assets/images/lost_wireless_earbuds_1796699562131.jpg',
+    imageUrl: lostWirelessEarbudsImg,
     contactName: 'Arjun Deshpande',
     contactPhone: '+91 97652 38410',
     contactEmail: 'arjun.deshpande@campus.edu',
@@ -303,7 +309,7 @@ export const INITIAL_LOST_FOUND: LostFoundItem[] = [
     date: '2026-12-06',
     description:
       'Left on the second bench row after the 10:00 AM Thermodynamics lecture. Has a black wrist strap attached to the cap.',
-    imageUrl: '/src/assets/images/lost_water_bottle_1796699560844.jpg',
+    imageUrl: lostWaterBottleImg,
     contactName: 'Tanvi Kulkarni',
     contactPhone: '+91 99103 77421',
     contactEmail: 'tanvi.k@campus.edu',
@@ -319,7 +325,7 @@ export const INITIAL_LOST_FOUND: LostFoundItem[] = [
     date: '2026-12-05',
     description:
       'Found beside a dark blue drafting notebook on workbench 6. Currently kept safely at my hostel room; contact to verify serial initials.',
-    imageUrl: '/src/assets/images/lost_scientific_calc_1796699561353.jpg',
+    imageUrl: lostScientificCalcImg,
     contactName: 'Nikhil Subramanian',
     contactPhone: '+91 98451 20943',
     contactEmail: 'nikhil.s@campus.edu',
