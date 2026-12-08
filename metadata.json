@@ -1,0 +1,6 @@
+{
+  "name": "Campus Care",
+  "description": "Smart campus management platform for automated maintenance ticketing, official repair tracking, lost and found recovery, and placement preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
