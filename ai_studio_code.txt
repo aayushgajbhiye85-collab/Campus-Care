@@ -1,0 +1,96 @@
+# Campus Care — Smart Campus Operations & Student Support Platform
+
+**Repository:** [aayushgajbhiye85-collab/Campus-Care](https://github.com/aayushgajbhiye85-collab/Campus-Care.git)
+
+---
+
+## 1. Executive Summary & Problem Statement
+
+University campuses often manage facility repairs, lost belongings, campus notices, and placement drives across disconnected channels—emails, noticeboards, spreadsheets, and messaging groups. This causes delayed maintenance responses, unrecovered items, and missed placement deadlines.
+
+**Campus Care** unifies these workflows into a single web platform featuring:
+1. **Automated Maintenance Ticketing & Official Repair Tracker** with department routing, SLA targets, student impact upvoting, and an Admin Resolution Console.
+2. **Campus Lost & Found Board** with photo uploads, automatic keyword matching between lost and found reports, and one-click phone/email contact.
+3. **Campus Placement Hub** with branch/CGPA eligibility checking, an application stage pipeline, and a customizable interview preparation checklist.
+4. **Campus Advisories & Essential Helpdesk Directory** on the central Operations Overview.
+
+---
+
+## 2. System Architecture & Tech Stack
+
+### Frontend
+- **Framework:** React 19 + TypeScript
+- **Build Tool:** Vite 8
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`), Plus Jakarta Sans, DM Sans, and JetBrains Mono typography
+- **Icons:** `lucide-react`
+- **State Persistence:** `useCampusStore` custom React hook backed by browser `localStorage` (`campus_care_state_v1`), with optional REST API sync (`/api/state`)
+
+### Backend & AI Integration (Server Extension)
+- **Server:** Express.js (`server.ts`) with JSON file persistence (`data/campus-db.json`)
+- **AI Engine:** `@google/genai` (Gemini `gemini-3.8-flash` via server-side API key) for automated ticket triage and tailored placement interview preparation briefs, with deterministic keyword fallbacks when no API key is configured
+- **Bundling & Runtime:** `tsx` (development) and `esbuild` (production server bundle)
+
+---
+
+## 3. Core Modules & Functional Specifications
+
+### 3.1 Operations Overview (`src/components/OverviewView.tsx`)
+- **Executive Summary & Quick Actions:** Direct entry points to report a new issue or open the Official Tracker.
+- **Campus Advisories & Noticeboard:** Displays categorized advisories (`Maintenance`, `Placement`, `Safety`, `General`). Switching to **Admin Console** unlocks creating and deleting advisories.
+- **Operational KPI Strip:** Live counts of active maintenance tickets, completed repairs, open Lost & Found listings, and active placement drives/prep progress.
+- **Live Previews & Helpdesk Directory:** Previews recent tickets, latest Lost & Found posts, upcoming placement drives, and direct `tel:` links for 24/7 Campus Security, Medical Center, IT Helpdesk, and Hostel/Estate Office.
+
+### 3.2 Issue Tracker & Official Repair Workflow (`src/components/IssueTrackerView.tsx`, `src/components/TicketModal.tsx`)
+- **Automated Routing & SLA Assignment:** New tickets are automatically routed based on issue category:
+  - *Electrical & Fans* → Electrical & HVAC Unit
+  - *Classroom Maintenance* → Facilities & Civil Works
+  - *Water & Plumbing* → Campus Plumbing Division
+  - *Wi-Fi & Network* → IT & Campus Network Desk
+  - *Cleanliness & Sanitation* → Housekeeping & Sanitation
+  - SLA target windows are assigned by urgency: `Urgent` (4h), `High` (12h), `Medium` (24h), `Low` (48h).
+- **3-Stage Official Repair Tracker (`StatusIndicator.tsx`):** Tracks every ticket through `Not Started Yet` → `Work Going On` → `Completed`.
+- **Student Impact Confirmation ("Me Too"):** Students can upvote existing tickets to signal how many people are affected, and sort the queue by newest, most affected, or highest priority.
+- **Admin Resolution Console:** Enables staff to reassign technicians, log inspection notes, transition ticket statuses, and remove resolved/duplicate tickets.
+- **Verification Log & CSV Export:** Chronological audit trail with follow-up comment support and one-click filtered CSV export.
+
+### 3.3 Lost & Found Board (`src/components/LostFoundView.tsx`)
+- **Lost & Found Posting:** Supports item category, location, date, identifying details, contact info, and client-side resized photo uploads (max width `800px` JPEG data URL).
+- **Automated Keyword Matching:** Compares non-stopword keywords and categories across open `lost` and `found` listings to highlight potential matches directly on item cards.
+- **Direct Contact & Status Management:** Includes `Call Now` (`tel:`), `Send Email` (`mailto:` with pre-filled subject), `Copy` contact details, `Mark Claimed / Returned`, and listing deletion.
+
+### 3.4 Campus Placement Hub (`src/components/PlacementHubView.tsx`)
+- **Discover Drives & Eligibility Checker:** Filter drives by opportunity type (`Full-Time`, `Internship`, `PPO Track`), search query, and live eligibility calculated against the student's selected Branch and CGPA.
+- **Application Pipeline (`My Applications`):** Track drives across `Saved`, `Applied`, `Online Assessment`, `Interview`, and `Offer`, along with next-round dates and personal prep notes.
+- **Preparation Checklist (`Prep Checklist`):** Tracks milestone completion across `DSA & Coding`, `Core CS`, `Aptitude & Quant`, and `Behavioral & HR`, plus custom user-added study topics.
+- **Admin Drive Publishing:** Admins can publish new campus placement drives directly into the hub.
+
+---
+
+## 4. Project Directory Structure
+
+```text
+Campus-Care/
+├── index.html                        # App entry HTML & Google Fonts
+├── package.json                      # Dependencies and npm scripts
+├── tsconfig.json                     # TypeScript configuration
+├── vite.config.ts                    # Vite + Tailwind v4 + /api proxy config
+├── metadata.json                     # App metadata & server capabilities
+├── server.ts                         # Express backend + Gemini AI endpoints (extension)
+└── src/
+    ├── main.tsx                      # React root mount wrapped in ErrorBoundary
+    ├── App.tsx                       # Header, role switcher, routing, toast feedback
+    ├── index.css                     # Tailwind CSS v4 & typography variables
+    ├── types/
+    │   └── campus.ts                 # Shared TypeScript interfaces & types
+    ├── data/
+    │   └── initialData.ts            # Seed tickets, lost/found, placements, notices
+    ├── hooks/
+    │   └── useCampusStore.ts         # Centralized state & persistence hook
+    └── components/
+        ├── ErrorBoundary.tsx         # Runtime recovery screen
+        ├── StatusIndicator.tsx       # 3-stage Official Tracker stepper & labels
+        ├── TicketModal.tsx           # Report Campus Issue modal
+        ├── OverviewView.tsx          # Overview dashboard, notices & directory
+        ├── IssueTrackerView.tsx      # Ticket queue, admin controls & audit log
+        ├── LostFoundView.tsx         # Lost/Found board, photo upload & matching
+        └── PlacementHubView.tsx      # Drives, eligibility, tracker & prep list
