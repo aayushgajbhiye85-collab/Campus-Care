@@ -36,6 +36,7 @@ export interface CampusTicket {
   slaHours: number;
   reportedBy: string;
   reporterEmail: string;
+  upvotes: number;
   createdAt: string;
   updatedAt: string;
   timeline: TicketLogEntry[];
@@ -78,6 +79,8 @@ export interface PlacementOpportunity {
   location: string;
   compensation: string;
   eligibility: string;
+  minCgpa?: number;
+  eligibleBranches?: string[];
   deadline: string;
   skills: string[];
   description: string;
@@ -91,6 +94,7 @@ export interface PrepTopic {
   title: string;
   resourceNote: string;
   completed: boolean;
+  isCustom?: boolean;
 }
 
 export interface PrepModule {
@@ -98,4 +102,20 @@ export interface PrepModule {
   title: string;
   category: 'DSA & Coding' | 'Core CS' | 'Aptitude & Quant' | 'Behavioral & HR';
   topics: PrepTopic[];
+}
+
+export type NoticeCategory = 'Maintenance' | 'Placement' | 'Safety' | 'General';
+
+export interface CampusNotice {
+  id: string;
+  title: string;
+  message: string;
+  category: NoticeCategory;
+  postedBy: string;
+  createdAt: string;
+}
+
+export interface StudentProfile {
+  branch: string;
+  cgpa: number;
 }

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   CATEGORY_ROUTING,
+  DEFAULT_STUDENT_PROFILE,
   INITIAL_LOST_FOUND,
+  INITIAL_NOTICES,
   INITIAL_PLACEMENTS,
   INITIAL_PREP_MODULES,
   INITIAL_TICKETS,
@@ -9,13 +11,16 @@ import {
 } from '../data/initialData';
 import {
   ApplicationStage,
+  CampusNotice,
   CampusTicket,
   IssueCategory,
   LostFoundItem,
   LostFoundKind,
+  NoticeCategory,
   OpportunityType,
   PlacementOpportunity,
   PrepModule,
+  StudentProfile,
   TicketPriority,
   TicketStatus,
   UserRole,
@@ -28,7 +33,14 @@ interface CampusCareState {
   lostFound: LostFoundItem[];
   placements: PlacementOpportunity[];
   prepModules: PrepModule[];
+  notices: CampusNotice[];
+  studentProfile: StudentProfile;
+  upvotedTicketIds: string[];
 }
+
+const LEGACY_IMAGE_MAP = new Map(
+  INITIAL_LOST_FOUND.filter((item) => item.imageUrl).map((item) => [item.id, item.imageUrl])
+);
 
 function loadInitialState(): CampusCareState {
   try {
@@ -41,11 +53,48 @@ function loadInitialState(): CampusCareState {
         Array.isArray(parsed.placements) &&
         Array.isArray(parsed.prepModules)
       ) {
+        const normalizedTickets = parsed.tickets.map((t) => ({
+          ...t,
+          upvotes: typeof t.upvotes === 'number' ? t.upvotes : 1,
+          timeline: Array.isArray(t.timeline) ? t.timeline : [],
+        }));
+
+        const normalizedLostFound = parsed.lostFound.map((item) => {
+          if (
+            item.imageUrl &&
+            item.imageUrl.startsWith('/src/assets/images/') &&
+            LEGACY_IMAGE_MAP.has(item.id)
+          ) {
+            return { ...item, imageUrl: LEGACY_IMAGE_MAP.get(item.id) };
+          }
+          return item;
+        });
+
+        const initialPlacementsById = new Map(INITIAL_PLACEMENTS.map((p) => [p.id, p]));
+        const normalizedPlacements = parsed.placements.map((opp) => {
+          const seed = initialPlacementsById.get(opp.id);
+          return {
+            ...opp,
+            minCgpa: opp.minCgpa ?? seed?.minCgpa,
+            eligibleBranches: opp.eligibleBranches ?? seed?.eligibleBranches,
+          };
+        });
+
         return {
-          tickets: parsed.tickets,
-          lostFound: parsed.lostFound,
-          placements: parsed.placements,
+          tickets: normalizedTickets,
+          lostFound: normalizedLostFound,
+          placements: normalizedPlacements,
           prepModules: parsed.prepModules,
+          notices: Array.isArray(parsed.notices) ? parsed.notices : INITIAL_NOTICES,
+          studentProfile:
+            parsed.studentProfile &&
+            typeof parsed.studentProfile.branch === 'string' &&
+            typeof parsed.studentProfile.cgpa === 'number'
+              ? parsed.studentProfile
+              : DEFAULT_STUDENT_PROFILE,
+          upvotedTicketIds: Array.isArray(parsed.upvotedTicketIds)
+            ? parsed.upvotedTicketIds
+            : [],
         };
       }
     }
@@ -57,6 +106,9 @@ function loadInitialState(): CampusCareState {
     lostFound: INITIAL_LOST_FOUND,
     placements: INITIAL_PLACEMENTS,
     prepModules: INITIAL_PREP_MODULES,
+    notices: INITIAL_NOTICES,
+    studentProfile: DEFAULT_STUDENT_PROFILE,
+    upvotedTicketIds: [],
   };
 }
 
@@ -91,9 +143,18 @@ export interface NewOpportunityInput {
   location: string;
   compensation: string;
   eligibility: string;
+  minCgpa?: number;
+  eligibleBranches?: string[];
   deadline: string;
   skills: string[];
   description: string;
+}
+
+export interface NewNoticeInput {
+  title: string;
+  message: string;
+  category: NoticeCategory;
+  postedBy: string;
 }
 
 export function useCampusStore() {
@@ -128,6 +189,7 @@ export function useCampusStore() {
       slaHours,
       reportedBy: input.reportedBy.trim(),
       reporterEmail: input.reporterEmail.trim(),
+      upvotes: 1,
       createdAt: now,
       updatedAt: now,
       timeline: [
@@ -145,6 +207,7 @@ export function useCampusStore() {
     setState((prev) => ({
       ...prev,
       tickets: [newTicket, ...prev.tickets],
+      upvotedTicketIds: [id, ...prev.upvotedTicketIds],
     }));
 
     return newTicket;
@@ -191,6 +254,63 @@ export function useCampusStore() {
     }));
   };
 
+  const toggleTicketUpvote = (ticketId: string) => {
+    setState((prev) => {
+      const alreadyUpvoted = prev.upvotedTicketIds.includes(ticketId);
+      return {
+        ...prev,
+        upvotedTicketIds: alreadyUpvoted
+          ? prev.upvotedTicketIds.filter((id) => id !== ticketId)
+          : [...prev.upvotedTicketIds, ticketId],
+        tickets: prev.tickets.map((t) =>
+          t.id === ticketId
+            ? { ...t, upvotes: Math.max(0, t.upvotes + (alreadyUpvoted ? -1 : 1)) }
+            : t
+        ),
+      };
+    });
+  };
+
+  const addTicketComment = (
+    ticketId: string,
+    actor: string,
+    role: UserRole,
+    message: string
+  ) => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) => {
+        if (t.id !== ticketId) return t;
+        return {
+          ...t,
+          updatedAt: now,
+          timeline: [
+            ...t.timeline,
+            {
+              id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              timestamp: now,
+              actor: actor.trim() || (role === 'admin' ? 'Campus Admin Desk' : 'Student Follow-up'),
+              role,
+              status: t.status,
+              message: trimmed,
+            },
+          ],
+        };
+      }),
+    }));
+  };
+
+  const deleteTicket = (ticketId: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.filter((t) => t.id !== ticketId),
+      upvotedTicketIds: prev.upvotedTicketIds.filter((id) => id !== ticketId),
+    }));
+  };
+
   const addLostFoundItem = (input: NewLostFoundInput): LostFoundItem => {
     const now = new Date().toISOString();
     const newItem: LostFoundItem = {
@@ -228,6 +348,13 @@ export function useCampusStore() {
     }));
   };
 
+  const deleteLostFoundItem = (itemId: string) => {
+    setState((prev) => ({
+      ...prev,
+      lostFound: prev.lostFound.filter((item) => item.id !== itemId),
+    }));
+  };
+
   const updatePlacementApplication = (
     opportunityId: string,
     stage: ApplicationStage,
@@ -258,6 +385,8 @@ export function useCampusStore() {
       location: input.location.trim(),
       compensation: input.compensation.trim(),
       eligibility: input.eligibility.trim(),
+      minCgpa: input.minCgpa,
+      eligibleBranches: input.eligibleBranches,
       deadline: input.deadline,
       skills: input.skills,
       description: input.description.trim(),
@@ -286,12 +415,84 @@ export function useCampusStore() {
     }));
   };
 
+  const addPrepTopic = (moduleId: string, title: string, resourceNote: string) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      prepModules: prev.prepModules.map((mod) =>
+        mod.id !== moduleId
+          ? mod
+          : {
+              ...mod,
+              topics: [
+                ...mod.topics,
+                {
+                  id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                  title: trimmed,
+                  resourceNote: resourceNote.trim() || 'Personal study milestone',
+                  completed: false,
+                  isCustom: true,
+                },
+              ],
+            }
+      ),
+    }));
+  };
+
+  const deletePrepTopic = (moduleId: string, topicId: string) => {
+    setState((prev) => ({
+      ...prev,
+      prepModules: prev.prepModules.map((mod) =>
+        mod.id !== moduleId
+          ? mod
+          : {
+              ...mod,
+              topics: mod.topics.filter((t) => t.id !== topicId),
+            }
+      ),
+    }));
+  };
+
+  const updateStudentProfile = (profile: StudentProfile) => {
+    setState((prev) => ({
+      ...prev,
+      studentProfile: profile,
+    }));
+  };
+
+  const addNotice = (input: NewNoticeInput): CampusNotice => {
+    const notice: CampusNotice = {
+      id: `NTC-${Math.floor(10 + Math.random() * 89)}`,
+      title: input.title.trim(),
+      message: input.message.trim(),
+      category: input.category,
+      postedBy: input.postedBy.trim() || 'Campus Operations Desk',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      notices: [notice, ...prev.notices],
+    }));
+    return notice;
+  };
+
+  const deleteNotice = (noticeId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notices: prev.notices.filter((n) => n.id !== noticeId),
+    }));
+  };
+
   const resetDemoData = () => {
     const fresh: CampusCareState = {
       tickets: INITIAL_TICKETS,
       lostFound: INITIAL_LOST_FOUND,
       placements: INITIAL_PLACEMENTS,
       prepModules: INITIAL_PREP_MODULES,
+      notices: INITIAL_NOTICES,
+      studentProfile: DEFAULT_STUDENT_PROFILE,
+      upvotedTicketIds: [],
     };
     setState(fresh);
   };
@@ -301,13 +502,25 @@ export function useCampusStore() {
     lostFound: state.lostFound,
     placements: state.placements,
     prepModules: state.prepModules,
+    notices: state.notices,
+    studentProfile: state.studentProfile,
+    upvotedTicketIds: state.upvotedTicketIds,
     createTicket,
     updateTicketStatus,
+    toggleTicketUpvote,
+    addTicketComment,
+    deleteTicket,
     addLostFoundItem,
     toggleLostFoundStatus,
+    deleteLostFoundItem,
     updatePlacementApplication,
     addOpportunity,
     togglePrepTopic,
+    addPrepTopic,
+    deletePrepTopic,
+    updateStudentProfile,
+    addNotice,
+    deleteNotice,
     resetDemoData,
   };
 }

@@ -1,18 +1,27 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   Building2,
   Mail,
   Phone,
   Plus,
+  Trash2,
 } from 'lucide-react';
-import { CAMPUS_HERO_IMAGE } from '../data/initialData';
 import {
+  CAMPUS_HERO_IMAGE,
+  CAMPUS_HELPLINE_DIRECTORY,
+} from '../data/initialData';
+import { NewNoticeInput } from '../hooks/useCampusStore';
+import {
+  CampusNotice,
   CampusTicket,
   LostFoundItem,
   NavSection,
+  NoticeCategory,
   PlacementOpportunity,
   PrepModule,
+  UserRole,
 } from '../types/campus';
 import { StatusLabel } from './StatusIndicator';
 
@@ -21,21 +30,40 @@ interface OverviewViewProps {
   lostFound: LostFoundItem[];
   placements: PlacementOpportunity[];
   prepModules: PrepModule[];
+  notices: CampusNotice[];
+  role: UserRole;
   onNavigate: (section: NavSection) => void;
   onSelectTicket: (ticketId: string) => void;
   onOpenReportModal: () => void;
+  onAddNotice: (input: NewNoticeInput) => void;
+  onDeleteNotice: (noticeId: string) => void;
 }
+
+const NOTICE_CATEGORIES: NoticeCategory[] = [
+  'Maintenance',
+  'Placement',
+  'Safety',
+  'General',
+];
 
 export function OverviewView({
   tickets,
   lostFound,
   placements,
   prepModules,
+  notices,
+  role,
   onNavigate,
   onSelectTicket,
   onOpenReportModal,
+  onAddNotice,
+  onDeleteNotice,
 }: OverviewViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [isAddingNotice, setIsAddingNotice] = useState(false);
+  const [noticeTitle, setNoticeTitle] = useState('');
+  const [noticeMessage, setNoticeMessage] = useState('');
+  const [noticeCategory, setNoticeCategory] = useState<NoticeCategory>('Maintenance');
 
   const notStartedCount = tickets.filter((t) => t.status === 'not_started').length;
   const inProgressCount = tickets.filter((t) => t.status === 'in_progress').length;
@@ -48,6 +76,20 @@ export function OverviewView({
     0
   );
   const prepTotal = prepModules.reduce((sum, mod) => sum + mod.topics.length, 0);
+
+  const handlePublishNotice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeTitle.trim() || !noticeMessage.trim()) return;
+    onAddNotice({
+      title: noticeTitle,
+      message: noticeMessage,
+      category: noticeCategory,
+      postedBy: 'Campus Operations Admin',
+    });
+    setNoticeTitle('');
+    setNoticeMessage('');
+    setIsAddingNotice(false);
+  };
 
   return (
     <div className="space-y-8">
@@ -91,7 +133,6 @@ export function OverviewView({
             <img
               src={CAMPUS_HERO_IMAGE}
               alt="Modern university engineering campus courtyard with glass and stone academic buildings"
-              referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
               className="w-full h-full lg:h-full object-cover"
             />
@@ -102,6 +143,134 @@ export function OverviewView({
             </div>
           )}
         </div>
+      </section>
+
+      {/* Campus Notices & Facility Advisories */}
+      <section
+        aria-label="Campus Notices and Advisories"
+        className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+      >
+        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-blue-700" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              Campus Advisories & Noticeboard
+            </h2>
+            <span className="text-xs font-mono tabular-nums text-slate-500">
+              ({notices.length})
+            </span>
+          </div>
+          {role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setIsAddingNotice((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{isAddingNotice ? 'Close Form' : 'Post Advisory'}</span>
+            </button>
+          )}
+        </div>
+
+        {role === 'admin' && isAddingNotice && (
+          <form
+            onSubmit={handlePublishNotice}
+            className="p-5 bg-slate-50 border-b border-slate-200 space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={noticeTitle}
+                onChange={(e) => setNoticeTitle(e.target.value)}
+                placeholder="Advisory headline..."
+                className="sm:col-span-2 px-3 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-900 focus:border-blue-600 focus:outline-none"
+                required
+              />
+              <select
+                value={noticeCategory}
+                onChange={(e) => setNoticeCategory(e.target.value as NoticeCategory)}
+                className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-900 focus:border-blue-600 focus:outline-none"
+                aria-label="Advisory category"
+              >
+                {NOTICE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <input
+                type="text"
+                value={noticeMessage}
+                onChange={(e) => setNoticeMessage(e.target.value)}
+                placeholder="Details (affected buildings, timings, or student instructions)..."
+                className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-900 focus:border-blue-600 focus:outline-none"
+                required
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                Publish Notice
+              </button>
+            </div>
+          </form>
+        )}
+
+        {notices.length === 0 ? (
+          <div className="px-6 py-5 text-xs text-slate-500">
+            No active campus advisories right now.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200">
+            {notices.map((notice) => (
+              <div
+                key={notice.id}
+                className="px-6 py-4 flex items-start justify-between gap-4"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={`font-semibold ${
+                        notice.category === 'Safety'
+                          ? 'text-red-700'
+                          : notice.category === 'Maintenance'
+                          ? 'text-amber-700'
+                          : notice.category === 'Placement'
+                          ? 'text-blue-700'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      {notice.category}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="text-slate-500">{notice.postedBy}</span>
+                  </div>
+                  <div className="text-sm font-semibold text-slate-900">
+                    {notice.title}
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {notice.message}
+                  </p>
+                </div>
+                {role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteNotice(notice.id)}
+                    className="p-1.5 text-slate-400 hover:text-red-700 rounded-md transition-colors shrink-0"
+                    aria-label={`Remove advisory ${notice.title}`}
+                    title="Remove advisory"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Full-Width 4-Column Operational KPI Strip */}
@@ -210,6 +379,10 @@ export function OverviewView({
                     <span>
                       {ticket.building}, {ticket.room}
                     </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums text-slate-600">
+                      {ticket.upvotes} affected
+                    </span>
                   </div>
                   <div className="text-sm font-semibold text-slate-900 mt-1">
                     {ticket.title}
@@ -317,6 +490,33 @@ export function OverviewView({
           </section>
         </div>
       </div>
+
+      {/* Campus Essential Helpdesk Directory */}
+      <section
+        aria-label="Campus Essential Helpdesk Directory"
+        className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+      >
+        <div className="px-6 py-4 border-b border-slate-200">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Campus Essential Helpdesk & Emergency Directory
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+          {CAMPUS_HELPLINE_DIRECTORY.map((entry) => (
+            <div key={entry.unit} className="p-5 space-y-1.5">
+              <div className="text-sm font-semibold text-slate-900">{entry.unit}</div>
+              <div className="text-xs text-slate-500">{entry.location}</div>
+              <a
+                href={`tel:${entry.phone.replace(/\s+/g, '')}`}
+                className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-blue-700 hover:underline pt-1"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{entry.phone}</span>
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

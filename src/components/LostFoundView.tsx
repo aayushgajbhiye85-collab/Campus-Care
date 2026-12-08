@@ -9,6 +9,8 @@ import {
   Phone,
   Plus,
   Search,
+  Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -19,6 +21,7 @@ interface LostFoundViewProps {
   items: LostFoundItem[];
   onAddItem: (input: NewLostFoundInput) => void;
   onToggleStatus: (id: string) => void;
+  onDeleteItem: (id: string) => void;
 }
 
 const ITEM_CATEGORIES = [
@@ -28,6 +31,31 @@ const ITEM_CATEGORIES = [
   'Academic Gear',
   'Documents & Books',
 ];
+
+const STOPWORDS = new Set([
+  'with',
+  'from',
+  'near',
+  'that',
+  'this',
+  'and',
+  'the',
+  'for',
+  'room',
+  'floor',
+  'campus',
+  'block',
+]);
+
+function extractKeywords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !STOPWORDS.has(w))
+  );
+}
 
 function resizeImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -56,12 +84,18 @@ function resizeImageToDataUrl(file: File): Promise<string> {
   });
 }
 
-export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundViewProps) {
+export function LostFoundView({
+  items,
+  onAddItem,
+  onToggleStatus,
+  onDeleteItem,
+}: LostFoundViewProps) {
   const [kindFilter, setKindFilter] = useState<'all' | LostFoundKind>('all');
   const [showClaimed, setShowClaimed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   // Form state
@@ -76,6 +110,39 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [formError, setFormError] = useState('');
+
+  // Compute potential matches between open lost and found items
+  const potentialMatches = useMemo(() => {
+    const openItems = items.filter((i) => i.status === 'open');
+    const map = new Map<string, LostFoundItem>();
+
+    for (const item of openItems) {
+      const itemWords = extractKeywords(`${item.title} ${item.description}`);
+      let bestMatch: LostFoundItem | null = null;
+      let bestScore = 0;
+
+      for (const candidate of openItems) {
+        if (candidate.id === item.id || candidate.kind === item.kind) continue;
+        const candidateWords = extractKeywords(`${candidate.title} ${candidate.description}`);
+        let overlap = 0;
+        itemWords.forEach((w) => {
+          if (candidateWords.has(w)) overlap += 1;
+        });
+        const sameCategory = candidate.category === item.category ? 1 : 0;
+        const score = overlap * 2 + sameCategory;
+        if (overlap >= 1 && score > bestScore) {
+          bestScore = score;
+          bestMatch = candidate;
+        }
+      }
+
+      if (bestMatch) {
+        map.set(item.id, bestMatch);
+      }
+    }
+
+    return map;
+  }, [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -169,7 +236,7 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
             Campus Lost & Found Board
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Upload lost or recovered items with photos and connect directly via phone or campus email.
+            Upload lost or recovered items with photos, automatic keyword matching, and direct phone or campus email contact.
           </p>
         </div>
         <button
@@ -253,6 +320,7 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredItems.map((item) => {
             const hasImage = Boolean(item.imageUrl) && !failedImages[item.id];
+            const matchedItem = potentialMatches.get(item.id);
             return (
               <article
                 key={item.id}
@@ -263,7 +331,6 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
                     <img
                       src={item.imageUrl}
                       alt={item.title}
-                      referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((prev) => ({ ...prev, [item.id]: true }))
                       }
@@ -306,6 +373,25 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
                     <p className="text-xs text-slate-600 leading-relaxed">
                       {item.description}
                     </p>
+
+                    {matchedItem && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-md px-3 py-2 text-xs text-blue-900 flex items-start gap-2">
+                        <Sparkles className="w-3.5 h-3.5 text-blue-700 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-semibold">Possible Match ({matchedItem.id}): </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setKindFilter('all');
+                              setSearchQuery(matchedItem.id);
+                            }}
+                            className="underline hover:text-blue-700 text-left"
+                          >
+                            {matchedItem.title}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Direct Contact Block */}
@@ -361,22 +447,47 @@ export function LostFoundView({ items, onAddItem, onToggleStatus }: LostFoundVie
                       </a>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleStatus(item.id)}
-                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
-                        item.status === 'claimed'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>
-                        {item.status === 'claimed'
-                          ? 'Marked Claimed (Click to Reopen)'
-                          : 'Mark as Claimed / Returned'}
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onToggleStatus(item.id)}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                          item.status === 'claimed'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          {item.status === 'claimed'
+                            ? 'Marked Claimed (Reopen)'
+                            : 'Mark Claimed / Returned'}
+                        </span>
+                      </button>
+
+                      {confirmDeleteId === item.id ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteItem(item.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-2.5 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md whitespace-nowrap"
+                        >
+                          Confirm
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(item.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-700 border border-slate-200 rounded-md transition-colors"
+                          aria-label={`Delete listing ${item.title}`}
+                          title="Delete listing"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </article>

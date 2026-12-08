@@ -1,15 +1,20 @@
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Clock,
+  Download,
   Filter,
+  MessageSquarePlus,
   Plus,
   Search,
   ShieldCheck,
+  ThumbsUp,
+  Trash2,
   UserCheck,
 } from 'lucide-react';
 import {
   CampusTicket,
   IssueCategory,
+  TicketPriority,
   TicketStatus,
   UserRole,
 } from '../types/campus';
@@ -22,10 +27,14 @@ import {
 
 interface IssueTrackerViewProps {
   tickets: CampusTicket[];
+  upvotedTicketIds: string[];
   role: UserRole;
   selectedTicketId: string | null;
   onSelectTicket: (id: string) => void;
   onOpenReportModal: () => void;
+  onToggleUpvote: (ticketId: string) => void;
+  onAddComment: (ticketId: string, actor: string, role: UserRole, message: string) => void;
+  onDeleteTicket: (ticketId: string) => void;
   onUpdateStatus: (
     ticketId: string,
     nextStatus: TicketStatus,
@@ -36,6 +45,8 @@ interface IssueTrackerViewProps {
   ) => void;
 }
 
+type SortOption = 'newest' | 'upvotes' | 'priority';
+
 const CATEGORIES: ('All' | IssueCategory)[] = [
   'All',
   'Electrical & Fans',
@@ -44,6 +55,13 @@ const CATEGORIES: ('All' | IssueCategory)[] = [
   'Wi-Fi & Network',
   'Cleanliness & Sanitation',
 ];
+
+const PRIORITY_RANK: Record<TicketPriority, number> = {
+  Urgent: 4,
+  High: 3,
+  Medium: 2,
+  Low: 1,
+};
 
 function formatDateTime(iso: string): string {
   try {
@@ -58,19 +76,35 @@ function formatDateTime(iso: string): string {
   }
 }
 
+function escapeCsvCell(value: string | number): string {
+  const str = String(value ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function IssueTrackerView({
   tickets,
+  upvotedTicketIds,
   role,
   selectedTicketId,
   onSelectTicket,
   onOpenReportModal,
+  onToggleUpvote,
+  onAddComment,
+  onDeleteTicket,
   onUpdateStatus,
 }: IssueTrackerViewProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<'All' | IssueCategory>('All');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [technicianInput, setTechnicianInput] = useState('');
+  const [commentAuthor, setCommentAuthor] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     return {
@@ -82,7 +116,7 @@ export function IssueTrackerView({
   }, [tickets]);
 
   const filteredTickets = useMemo(() => {
-    return tickets.filter((t) => {
+    const filtered = tickets.filter((t) => {
       if (statusFilter !== 'all' && t.status !== statusFilter) return false;
       if (categoryFilter !== 'All' && t.category !== categoryFilter) return false;
       if (searchQuery.trim()) {
@@ -98,7 +132,13 @@ export function IssueTrackerView({
       }
       return true;
     });
-  }, [tickets, statusFilter, categoryFilter, searchQuery]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'upvotes') return b.upvotes - a.upvotes;
+      if (sortBy === 'priority') return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [tickets, statusFilter, categoryFilter, searchQuery, sortBy]);
 
   const activeTicket =
     filteredTickets.find((t) => t.id === selectedTicketId) ||
@@ -123,6 +163,63 @@ export function IssueTrackerView({
     setTechnicianInput('');
   };
 
+  const handleCommentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !commentText.trim()) return;
+    onAddComment(
+      activeTicket.id,
+      commentAuthor.trim() || (role === 'admin' ? 'Campus Admin Desk' : 'Campus Student'),
+      role,
+      commentText
+    );
+    setCommentText('');
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Ticket ID',
+      'Title',
+      'Category',
+      'Building',
+      'Room',
+      'Priority',
+      'Status',
+      'Department',
+      'Assigned To',
+      'SLA Hours',
+      'Affected Upvotes',
+      'Reported By',
+      'Created At',
+    ];
+    const rows = filteredTickets.map((t) => [
+      t.id,
+      t.title,
+      t.category,
+      t.building,
+      t.room,
+      t.priority,
+      getStatusLabel(t.status),
+      t.department,
+      t.assignedTo,
+      t.slaHours,
+      t.upvotes,
+      t.reportedBy,
+      t.createdAt,
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `campus-care-tickets-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -131,21 +228,32 @@ export function IssueTrackerView({
             Official Issue Tracker & Ticketing
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Automated department routing and live repair verification across Not Started Yet, Work Going On, and Completed stages.
+            Automated department routing, student impact confirmation, and live repair verification across Not Started Yet, Work Going On, and Completed stages.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenReportModal}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Issue Ticket</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filteredTickets.length === 0}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenReportModal}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Issue Ticket</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filter & Search Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Filter, Sort & Search Toolbar */}
+      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div
           className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg"
           role="tablist"
@@ -184,7 +292,7 @@ export function IssueTrackerView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ticket ID, room, building..."
-              className="w-full sm:w-64 pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+              className="w-full sm:w-56 pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
               aria-label="Search tickets"
             />
           </div>
@@ -204,6 +312,17 @@ export function IssueTrackerView({
               ))}
             </select>
           </div>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-700 focus:border-blue-600 focus:outline-none"
+            aria-label="Sort tickets"
+          >
+            <option value="newest">Sort: Newest</option>
+            <option value="upvotes">Sort: Most Affected</option>
+            <option value="priority">Sort: Highest Priority</option>
+          </select>
         </div>
       </div>
 
@@ -244,44 +363,60 @@ export function IssueTrackerView({
             <div className="divide-y divide-slate-200">
               {filteredTickets.map((ticket) => {
                 const isSelected = activeTicket?.id === ticket.id;
+                const isUpvoted = upvotedTicketIds.includes(ticket.id);
                 return (
-                  <button
+                  <div
                     key={ticket.id}
-                    type="button"
-                    onClick={() => onSelectTicket(ticket.id)}
-                    className={`w-full text-left px-5 py-4 transition-colors block ${
+                    className={`px-5 py-4 transition-colors flex items-start justify-between gap-4 ${
                       isSelected ? 'bg-blue-50/60' : 'hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span className="font-mono tabular-nums font-medium text-slate-700">
-                            {ticket.id}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{ticket.category}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {ticket.building}, {ticket.room}
-                          </span>
-                        </div>
-                        <h3 className="text-sm font-semibold text-slate-900 mt-1 leading-snug">
-                          {ticket.title}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1.5">
-                          <span>Reported by {ticket.reportedBy}</span>
-                          <span aria-hidden="true">·</span>
-                          <PriorityText priority={ticket.priority} />
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">SLA {ticket.slaHours}h</span>
-                        </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTicket(ticket.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        <span className="font-mono tabular-nums font-medium text-slate-700">
+                          {ticket.id}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{ticket.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {ticket.building}, {ticket.room}
+                        </span>
                       </div>
-                      <div className="shrink-0 pt-0.5">
-                        <StatusLabel status={ticket.status} />
+                      <h3 className="text-sm font-semibold text-slate-900 mt-1 leading-snug">
+                        {ticket.title}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1.5">
+                        <span>Reported by {ticket.reportedBy}</span>
+                        <span aria-hidden="true">·</span>
+                        <PriorityText priority={ticket.priority} />
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">SLA {ticket.slaHours}h</span>
                       </div>
+                    </button>
+
+                    <div className="shrink-0 flex flex-col items-end gap-2 pt-0.5">
+                      <StatusLabel status={ticket.status} />
+                      <button
+                        type="button"
+                        onClick={() => onToggleUpvote(ticket.id)}
+                        aria-pressed={isUpvoted}
+                        className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-mono tabular-nums rounded border transition-colors ${
+                          isUpvoted
+                            ? 'bg-blue-50 border-blue-200 text-blue-700 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                        title="Confirm this issue also affects you"
+                      >
+                        <ThumbsUp className="w-3 h-3" aria-hidden="true" />
+                        <span>{ticket.upvotes}</span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -297,7 +432,23 @@ export function IssueTrackerView({
                   <span className="font-mono tabular-nums text-xs font-semibold text-blue-700">
                     {activeTicket.id}
                   </span>
-                  <StatusLabel status={activeTicket.status} />
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onToggleUpvote(activeTicket.id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border transition-colors ${
+                        upvotedTicketIds.includes(activeTicket.id)
+                          ? 'bg-blue-50 border-blue-200 text-blue-700'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">
+                        {upvotedTicketIds.includes(activeTicket.id) ? 'Confirmed' : 'Me Too'} ({activeTicket.upvotes})
+                      </span>
+                    </button>
+                    <StatusLabel status={activeTicket.status} />
+                  </div>
                 </div>
 
                 <div>
@@ -349,9 +500,41 @@ export function IssueTrackerView({
               {/* Admin Resolution Controls (visible in Admin role) */}
               {role === 'admin' ? (
                 <div className="p-6 bg-slate-50 space-y-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                    <ShieldCheck className="w-4 h-4 text-blue-700" />
-                    <span>Admin Resolution Controls</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+                      <ShieldCheck className="w-4 h-4 text-blue-700" />
+                      <span>Admin Resolution Controls</span>
+                    </div>
+                    {confirmDeleteId === activeTicket.id ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteTicket(activeTicket.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-2.5 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded"
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(activeTicket.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-700"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove Ticket</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="space-y-3">
@@ -420,14 +603,17 @@ export function IssueTrackerView({
                 </div>
               )}
 
-              {/* Official Audit Timeline */}
-              <div className="p-6 space-y-3">
+              {/* Official Audit Timeline & Follow-up Comments */}
+              <div className="p-6 space-y-4">
                 <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
                   Official Verification Log
                 </h3>
                 <ol className="space-y-3">
                   {activeTicket.timeline.map((entry) => (
-                    <li key={entry.id} className="text-xs space-y-0.5 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+                    <li
+                      key={entry.id}
+                      className="text-xs space-y-0.5 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-800">{entry.actor}</span>
                         <span className="font-mono tabular-nums text-slate-400 flex items-center gap-1">
@@ -439,6 +625,36 @@ export function IssueTrackerView({
                     </li>
                   ))}
                 </ol>
+
+                <form onSubmit={handleCommentSubmit} className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <MessageSquarePlus className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Add Follow-up Update</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={commentAuthor}
+                      onChange={(e) => setCommentAuthor(e.target.value)}
+                      placeholder={role === 'admin' ? 'Your name (Admin)' : 'Your name'}
+                      className="sm:w-36 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:border-blue-600 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Post a follow-up observation or access note..."
+                      className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:border-blue-600 focus:outline-none"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 rounded-md transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Post
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           ) : (

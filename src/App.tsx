@@ -21,13 +21,25 @@ export default function App() {
     lostFound,
     placements,
     prepModules,
+    notices,
+    studentProfile,
+    upvotedTicketIds,
     createTicket,
     updateTicketStatus,
+    toggleTicketUpvote,
+    addTicketComment,
+    deleteTicket,
     addLostFoundItem,
     toggleLostFoundStatus,
+    deleteLostFoundItem,
     updatePlacementApplication,
     addOpportunity,
     togglePrepTopic,
+    addPrepTopic,
+    deletePrepTopic,
+    updateStudentProfile,
+    addNotice,
+    deleteNotice,
     resetDemoData,
   } = useCampusStore();
 
@@ -215,19 +227,42 @@ export default function App() {
             lostFound={lostFound}
             placements={placements}
             prepModules={prepModules}
+            notices={notices}
+            role={role}
             onNavigate={handleNavigate}
             onSelectTicket={(id) => setSelectedTicketId(id)}
             onOpenReportModal={() => setIsReportModalOpen(true)}
+            onAddNotice={(input) => {
+              const created = addNotice(input);
+              showToast(`Campus advisory "${created.title}" published.`);
+            }}
+            onDeleteNotice={(id) => {
+              deleteNotice(id);
+              showToast('Campus advisory removed.');
+            }}
           />
         )}
 
         {activeSection === 'tickets' && (
           <IssueTrackerView
             tickets={tickets}
+            upvotedTicketIds={upvotedTicketIds}
             role={role}
             selectedTicketId={selectedTicketId}
             onSelectTicket={(id) => setSelectedTicketId(id)}
             onOpenReportModal={() => setIsReportModalOpen(true)}
+            onToggleUpvote={(id) => toggleTicketUpvote(id)}
+            onAddComment={(id, actor, userRole, msg) => {
+              addTicketComment(id, actor, userRole, msg);
+              showToast(`Follow-up note added to ${id}.`);
+            }}
+            onDeleteTicket={(id) => {
+              deleteTicket(id);
+              if (selectedTicketId === id) {
+                setSelectedTicketId(null);
+              }
+              showToast(`Ticket ${id} removed from maintenance queue.`);
+            }}
             onUpdateStatus={(id, nextStatus, actor, userRole, note, tech) => {
               updateTicketStatus(id, nextStatus, actor, userRole, note, tech);
               showToast(`Official tracker for ${id} updated.`);
@@ -243,6 +278,10 @@ export default function App() {
               showToast(`${created.kind === 'lost' ? 'Lost report' : 'Found item'} ${created.id} published.`);
             }}
             onToggleStatus={(id) => toggleLostFoundStatus(id)}
+            onDeleteItem={(id) => {
+              deleteLostFoundItem(id);
+              showToast(`Listing ${id} removed.`);
+            }}
           />
         )}
 
@@ -250,6 +289,7 @@ export default function App() {
           <PlacementHubView
             opportunities={placements}
             prepModules={prepModules}
+            studentProfile={studentProfile}
             role={role}
             onUpdateApplication={updatePlacementApplication}
             onAddOpportunity={(input) => {
@@ -257,6 +297,12 @@ export default function App() {
               showToast(`Placement drive for ${created.company} published.`);
             }}
             onTogglePrepTopic={togglePrepTopic}
+            onAddPrepTopic={(moduleId, title, note) => {
+              addPrepTopic(moduleId, title, note);
+              showToast('Custom study topic added to prep checklist.');
+            }}
+            onDeletePrepTopic={deletePrepTopic}
+            onUpdateStudentProfile={updateStudentProfile}
           />
         )}
       </main>

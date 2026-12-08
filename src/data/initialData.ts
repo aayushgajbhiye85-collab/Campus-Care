@@ -1,9 +1,11 @@
 import {
+  CampusNotice,
   CampusTicket,
   IssueCategory,
   LostFoundItem,
   PlacementOpportunity,
   PrepModule,
+  StudentProfile,
   TicketPriority,
 } from '../types/campus';
 
@@ -64,6 +66,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 12,
     reportedBy: 'Ananya Verma',
     reporterEmail: 'ananya.verma@campus.edu',
+    upvotes: 14,
     createdAt: '2026-12-07T08:45:00.000Z',
     updatedAt: '2026-12-07T11:20:00.000Z',
     timeline: [
@@ -100,6 +103,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 4,
     reportedBy: 'Rohan Mehta',
     reporterEmail: 'rohan.mehta@campus.edu',
+    upvotes: 27,
     createdAt: '2026-12-07T14:10:00.000Z',
     updatedAt: '2026-12-07T14:10:00.000Z',
     timeline: [
@@ -128,6 +132,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 12,
     reportedBy: 'Priya Nair',
     reporterEmail: 'priya.nair@campus.edu',
+    upvotes: 9,
     createdAt: '2026-12-07T06:30:00.000Z',
     updatedAt: '2026-12-07T09:15:00.000Z',
     timeline: [
@@ -164,6 +169,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 24,
     reportedBy: 'Kabir Joshi',
     reporterEmail: 'kabir.joshi@campus.edu',
+    upvotes: 5,
     createdAt: '2026-12-05T10:00:00.000Z',
     updatedAt: '2026-12-06T16:40:00.000Z',
     timeline: [
@@ -208,6 +214,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 24,
     reportedBy: 'Siddharth Rao',
     reporterEmail: 'siddharth.rao@campus.edu',
+    upvotes: 11,
     createdAt: '2026-12-07T12:20:00.000Z',
     updatedAt: '2026-12-07T12:20:00.000Z',
     timeline: [
@@ -236,6 +243,7 @@ export const INITIAL_TICKETS: CampusTicket[] = [
     slaHours: 12,
     reportedBy: 'Meera Iyer',
     reporterEmail: 'meera.iyer@campus.edu',
+    upvotes: 6,
     createdAt: '2026-12-04T09:05:00.000Z',
     updatedAt: '2026-12-04T15:10:00.000Z',
     timeline: [
@@ -343,6 +351,8 @@ export const INITIAL_PLACEMENTS: PlacementOpportunity[] = [
     location: 'Bengaluru (Hybrid)',
     compensation: '24 LPA CTC',
     eligibility: 'B.Tech CSE / IT / ECE · CGPA >= 7.5 · 0 Active Backlogs',
+    minCgpa: 7.5,
+    eligibleBranches: ['CSE', 'IT', 'ECE'],
     deadline: '2026-12-14',
     skills: ['TypeScript', 'Distributed Systems', 'DSA', 'REST APIs'],
     description:
@@ -359,6 +369,8 @@ export const INITIAL_PLACEMENTS: PlacementOpportunity[] = [
     location: 'Bengaluru',
     compensation: '75,000 / month Stipend',
     eligibility: 'Penultimate Year · B.Tech All Circuits · CGPA >= 7.0',
+    minCgpa: 7.0,
+    eligibleBranches: ['CSE', 'IT', 'ECE', 'EEE'],
     deadline: '2026-12-18',
     skills: ['Go / Java', 'PostgreSQL', 'Concurrency', 'System Design'],
     description:
@@ -374,6 +386,8 @@ export const INITIAL_PLACEMENTS: PlacementOpportunity[] = [
     location: 'Bengaluru / Pune',
     compensation: '19.5 LPA CTC',
     eligibility: 'B.Tech ECE / EEE / Instrumentation · CGPA >= 7.5',
+    minCgpa: 7.5,
+    eligibleBranches: ['ECE', 'EEE', 'Instrumentation'],
     deadline: '2026-12-20',
     skills: ['Embedded C', 'RTOS', 'SPI/I2C', 'Microcontrollers'],
     description:
@@ -388,6 +402,8 @@ export const INITIAL_PLACEMENTS: PlacementOpportunity[] = [
     location: 'Hyderabad / Remote',
     compensation: '55,000 / month Stipend',
     eligibility: 'B.Tech CSE / IT / Cyber · CGPA >= 7.0',
+    minCgpa: 7.0,
+    eligibleBranches: ['CSE', 'IT'],
     deadline: '2026-12-22',
     skills: ['Networking', 'Linux', 'Python', 'TLS / Zero Trust'],
     description:
@@ -402,6 +418,8 @@ export const INITIAL_PLACEMENTS: PlacementOpportunity[] = [
     location: 'Bengaluru',
     compensation: '16 LPA CTC',
     eligibility: 'All Engineering Branches · CGPA >= 7.0',
+    minCgpa: 7.0,
+    eligibleBranches: ['All'],
     deadline: '2026-12-12',
     skills: ['SQL', 'Python', 'A/B Testing', 'Product Metrics'],
     description:
@@ -508,3 +526,53 @@ export const INITIAL_PREP_MODULES: PrepModule[] = [
     ],
   },
 ];
+
+export const INITIAL_NOTICES: CampusNotice[] = [
+  {
+    id: 'NTC-01',
+    title: 'Central Library 3F Wi-Fi Access Point Upgrade',
+    message:
+      'IT Network Desk is replacing two ceiling APs in the North Reading Wing tonight (10:00 PM – 11:30 PM). Expect brief 5-minute reconnects.',
+    category: 'Maintenance',
+    postedBy: 'IT & Campus Network Desk',
+    createdAt: '2026-12-07T15:00:00.000Z',
+  },
+  {
+    id: 'NTC-02',
+    title: 'PhonePe & Atlassian Pre-Placement Briefing',
+    message:
+      'Shortlisted candidates should carry college ID and two printed resumes to Placement Cell Seminar Hall at 9:30 AM.',
+    category: 'Placement',
+    postedBy: 'Training & Placement Cell',
+    createdAt: '2026-12-07T11:30:00.000Z',
+  },
+];
+
+export const DEFAULT_STUDENT_PROFILE: StudentProfile = {
+  branch: 'CSE',
+  cgpa: 8.1,
+};
+
+export const CAMPUS_HELPLINE_DIRECTORY = [
+  {
+    unit: '24/7 Campus Security',
+    location: 'Main Gate Control Room',
+    phone: '+91 20 2550 7100',
+  },
+  {
+    unit: 'Campus Medical Center',
+    location: 'Health Wing, Ground Floor',
+    phone: '+91 20 2550 7112',
+  },
+  {
+    unit: 'IT & Wi-Fi Helpdesk',
+    location: 'Innovation Block, Room 104',
+    phone: '+91 20 2550 7205',
+  },
+  {
+    unit: 'Hostel & Estate Office',
+    location: 'Admin Annex, Window 3',
+    phone: '+91 20 2550 7310',
+  },
+];
+
